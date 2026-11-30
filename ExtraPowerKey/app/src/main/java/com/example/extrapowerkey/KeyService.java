@@ -1,7 +1,12 @@
 package com.example.extrapowerkey;
 
 import android.accessibilityservice.AccessibilityService;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.media.AudioManager;
 import android.os.Handler;
@@ -42,10 +47,28 @@ public class KeyService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         instance = this;
+        showRunningNotification();
         if (waveWake == null) {
             waveWake = new WaveWake(this);
             waveWake.start();
         }
+    }
+
+    /** A permanent notification makes the phone less likely to stop the service. */
+    private void showRunningNotification() {
+        NotificationChannel channel = new NotificationChannel(
+                "running", "Service running", NotificationManager.IMPORTANCE_LOW);
+        ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE))
+                .createNotificationChannel(channel);
+        PendingIntent open = PendingIntent.getActivity(this, 0,
+                new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        Notification notification = new Notification.Builder(this, "running")
+                .setSmallIcon(R.drawable.ic_power)
+                .setContentTitle("Extra Power Key is running")
+                .setContentIntent(open)
+                .setOngoing(true)
+                .build();
+        startForeground(1, notification);
     }
 
     @Override
