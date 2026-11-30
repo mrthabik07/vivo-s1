@@ -31,6 +31,7 @@ public class KeyService extends AccessibilityService {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean waitingForSecondPress;
+    private WaveWake waveWake;
 
     /** Runs when no second press followed the first one. */
     private final Runnable singlePress = () -> {
@@ -41,11 +42,16 @@ public class KeyService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         instance = this;
+        if (waveWake == null) {
+            waveWake = new WaveWake(this);
+            waveWake.start();
+        }
     }
 
     @Override
     public void onDestroy() {
         handler.removeCallbacks(singlePress);
+        if (waveWake != null) waveWake.stop();
         instance = null;
         learning = false;
         super.onDestroy();
@@ -108,7 +114,7 @@ public class KeyService extends AccessibilityService {
     private void extraButtonPressed() {
         PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
         if (!power.isInteractive()) {
-            wakeScreen(power); // only works if the phone delivers the press while dark
+            wakeScreen(this); // only works if the phone delivers the press while dark
         } else if (waitingForSecondPress) {
             handler.removeCallbacks(singlePress);
             waitingForSecondPress = false;
@@ -122,7 +128,7 @@ public class KeyService extends AccessibilityService {
     private void shortPress(int code) {
         PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
         if (!power.isInteractive()) {
-            wakeScreen(power);
+            wakeScreen(this);
         } else {
             // A volume button keeps its normal job on a short press.
             AudioManager audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
@@ -134,11 +140,21 @@ public class KeyService extends AccessibilityService {
     }
 
     @SuppressWarnings("deprecation")
-    private void wakeScreen(PowerManager power) {
+    static void wakeScreen(Context context) {
+        PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
         PowerManager.WakeLock lock = power.newWakeLock(
                 PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
                 "extrapowerkey:wake");
         lock.acquire(3000);
+    }
+
+    /** Safe check of waking: locks now and turns the screen on 5 seconds later. */
+    void testWake() {
+        PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        // Keep the processor awake so the delayed wake-up really runs.
+        power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "extrapowerkey:test").acquire(7000);
+        handler.postDelayed(() -> wakeScreen(this), 5000);
+        lockScreen();
     }
 
     void lockScreen() {

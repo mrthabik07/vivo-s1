@@ -41,6 +41,9 @@ public class MainActivity extends Activity
         addButton("Test: turn screen off", () -> {
             if (ready()) KeyService.instance.lockScreen();
         });
+        addButton("Test: screen off, then on after 5 seconds", () -> {
+            if (ready()) KeyService.instance.testWake();
+        });
         addButton("Test: power off / restart menu", () -> {
             if (ready()) KeyService.instance.showPowerMenu();
         });
@@ -54,6 +57,7 @@ public class MainActivity extends Activity
 
         TextView help = new TextView(this);
         help.setText("\nExtra button: press once = screen off, press twice = power menu.\n\n"
+                + "Screen on: move your hand over the top of the phone and away.\n\n"
                 + "Volume button: short press = volume, hold = screen off.\n\n"
                 + "If the extra button is not detected, set Extra Power Key as the "
                 + "assistant app, or use the Screen Off icon on your home screen.");
