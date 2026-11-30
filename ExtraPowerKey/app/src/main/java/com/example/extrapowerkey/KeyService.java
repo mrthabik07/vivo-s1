@@ -4,8 +4,6 @@ import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.media.AudioManager;
-import android.os.Handler;
-import android.os.Looper;
 import android.os.PowerManager;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
@@ -17,27 +15,16 @@ public class KeyService extends AccessibilityService {
     static final String PREFS = "settings";
     static final String KEY_CODE = "keyCode";
     static final String KEY_SCAN = "scanCode";
-    private static final long LONG_PRESS_MS = 600;
+    static final String LAST_HOLD = "lastHoldMs";
+    private static final long LONG_PRESS_MS = 700;
 
     /** The running service, or null when it is switched off. */
     static KeyService instance;
     /** True while the app waits for the user to press the button to be used. */
     static boolean learning;
 
-    private final Handler handler = new Handler(Looper.getMainLooper());
-    private boolean tracking;       // our button is currently held down
-    private boolean longPressDone;
+    private long pressedAt;         // when our button went down, 0 if it is not down
     private int learnedDown = -1;   // swallow the release of the button just learned
-    private int heldCode;
-
-    private final Runnable longPress = () -> {
-        longPressDone = true;
-        if (isVolumeKey(heldCode)) {
-            lockScreen();
-        } else {
-            showPowerMenu();
-        }
-    };
 
     @Override
     protected void onServiceConnected() {
@@ -46,7 +33,6 @@ public class KeyService extends AccessibilityService {
 
     @Override
     public void onDestroy() {
-        handler.removeCallbacks(longPress);
         instance = null;
         learning = false;
         super.onDestroy();
@@ -81,19 +67,31 @@ public class KeyService extends AccessibilityService {
 
         if (!matches(code, scan)) return false;
 
+        // Decide on release, using the time the button was really held.
         if (down) {
             if (event.getRepeatCount() == 0) {
-                tracking = true;
-                longPressDone = false;
-                heldCode = code;
-                handler.postDelayed(longPress, LONG_PRESS_MS);
+                pressedAt = event.getEventTime();
+                prefs(this).edit().putLong(LAST_HOLD, -1).apply();
             }
-        } else if (tracking) {
-            tracking = false;
-            handler.removeCallbacks(longPress);
-            if (!longPressDone && !event.isCanceled()) shortPress(code);
+        } else if (pressedAt != 0) {
+            long held = event.getEventTime() - pressedAt;
+            pressedAt = 0;
+            prefs(this).edit().putLong(LAST_HOLD, held).apply();
+            if (held < LONG_PRESS_MS) {
+                shortPress(code);
+            } else {
+                longPress(code);
+            }
         }
         return true; // stop the button's normal action
+    }
+
+    private void longPress(int code) {
+        if (isVolumeKey(code)) {
+            lockScreen();
+        } else {
+            showPowerMenu();
+        }
     }
 
     private void shortPress(int code) {

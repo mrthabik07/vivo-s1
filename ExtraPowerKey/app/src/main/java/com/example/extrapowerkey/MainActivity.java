@@ -53,7 +53,8 @@ public class MainActivity extends Activity
                 () -> open(Settings.ACTION_VOICE_INPUT_SETTINGS));
 
         TextView help = new TextView(this);
-        help.setText("\nExtra button: short press = screen off, hold = power menu.\n\n"
+        help.setText("\nExtra button: short press = screen off. Hold 1 second, then release = "
+                + "power menu.\n\n"
                 + "Volume button: short press = volume, hold = screen off.\n\n"
                 + "If the extra button is not detected, set Extra Power Key as the "
                 + "assistant app, or use the Screen Off icon on your home screen.");
@@ -91,6 +92,10 @@ public class MainActivity extends Activity
                         p.getInt(KeyService.KEY_SCAN, 0))
                 : "not set";
         String text = "Service: " + service + "\nSaved button: " + button + "\n";
+        if (p.contains(KeyService.LAST_HOLD)) {
+            long held = p.getLong(KeyService.LAST_HOLD, -1);
+            text += "Last press: " + (held < 0 ? "release not received" : held + " ms") + "\n";
+        }
         if (KeyService.learning) text += "\nNOW PRESS THE EXTRA BUTTON...\n";
         status.setText(text);
     }
