@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.example.extrapowerkey'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.example.extrapowerkey'
+        minSdk 28        // Android 9, needed to lock the screen
+        targetSdk 29     // Android 10
+        versionCode 1
+        versionName '1.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

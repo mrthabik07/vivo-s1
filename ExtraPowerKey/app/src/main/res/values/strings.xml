@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Extra Power Key</string>
+    <string name="lock_label">Screen Off</string>
+    <string name="service_description">Detects the button you choose and uses it to turn the screen off or open the power menu. It does not read screen content or send any data.</string>
+</resources>
