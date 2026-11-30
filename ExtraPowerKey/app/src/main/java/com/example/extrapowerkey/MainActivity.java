@@ -44,12 +44,18 @@ public class MainActivity extends Activity
         addButton("Test: screen off, then on after 5 seconds", () -> {
             if (ready()) KeyService.instance.testWake();
         });
+        addButton("Shake to wake: on / off", () -> {
+            SharedPreferences p = KeyService.prefs(this);
+            p.edit().putBoolean(WaveWake.SHAKE, !p.getBoolean(WaveWake.SHAKE, false)).apply();
+            refresh();
+        });
         addButton("Test: power off / restart menu", () -> {
             if (ready()) KeyService.instance.showPowerMenu();
         });
         addButton("Remove saved button", () -> {
             KeyService.learning = false;
-            KeyService.prefs(this).edit().clear().apply();
+            KeyService.prefs(this).edit().remove(KeyService.KEY_CODE)
+                    .remove(KeyService.KEY_SCAN).remove(KeyService.LAST_HOLD).apply();
             refresh();
         });
         addButton("Button not detected? Open assistant settings",
@@ -57,7 +63,8 @@ public class MainActivity extends Activity
 
         TextView help = new TextView(this);
         help.setText("\nExtra button: press once = screen off, press twice = power menu.\n\n"
-                + "Screen on: move your hand over the top of the phone and away.\n\n"
+                + "Screen on: move your hand over the top of the phone and away, or turn on "
+                + "shake to wake and shake firmly twice.\n\n"
                 + "Volume button: short press = volume, hold = screen off.\n\n"
                 + "If the extra button is not detected, set Extra Power Key as the "
                 + "assistant app, or use the Screen Off icon on your home screen.");
@@ -99,6 +106,8 @@ public class MainActivity extends Activity
             long held = p.getLong(KeyService.LAST_HOLD, -1);
             text += "Last press: " + (held < 0 ? "release not received" : held + " ms") + "\n";
         }
+        text += "Shake to wake: "
+                + (p.getBoolean(WaveWake.SHAKE, false) ? "ON" : "OFF") + "\n";
         if (KeyService.learning) text += "\nNOW PRESS THE EXTRA BUTTON...\n";
         status.setText(text);
     }
