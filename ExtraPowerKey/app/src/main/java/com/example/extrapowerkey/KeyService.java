@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.media.AudioManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
@@ -17,6 +19,7 @@ public class KeyService extends AccessibilityService {
     static final String KEY_SCAN = "scanCode";
     static final String LAST_HOLD = "lastHoldMs";
     private static final long LONG_PRESS_MS = 700;
+    private static final long DOUBLE_PRESS_MS = 600;
 
     /** The running service, or null when it is switched off. */
     static KeyService instance;
@@ -26,6 +29,15 @@ public class KeyService extends AccessibilityService {
     private long pressedAt;         // when our button went down, 0 if it is not down
     private int learnedDown = -1;   // swallow the release of the button just learned
 
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private boolean waitingForSecondPress;
+
+    /** Runs when no second press followed the first one. */
+    private final Runnable singlePress = () -> {
+        waitingForSecondPress = false;
+        lockScreen();
+    };
+
     @Override
     protected void onServiceConnected() {
         instance = this;
@@ -33,6 +45,7 @@ public class KeyService extends AccessibilityService {
 
     @Override
     public void onDestroy() {
+        handler.removeCallbacks(singlePress);
         instance = null;
         learning = false;
         super.onDestroy();
@@ -67,7 +80,13 @@ public class KeyService extends AccessibilityService {
 
         if (!matches(code, scan)) return false;
 
-        // Decide on release, using the time the button was really held.
+        // The extra button may never report its release, so count presses only.
+        if (!isVolumeKey(code)) {
+            if (down && event.getRepeatCount() == 0) extraButtonPressed();
+            return true;
+        }
+
+        // Volume buttons: decide on release, using the time the button was held.
         if (down) {
             if (event.getRepeatCount() == 0) {
                 pressedAt = event.getEventTime();
@@ -80,17 +99,23 @@ public class KeyService extends AccessibilityService {
             if (held < LONG_PRESS_MS) {
                 shortPress(code);
             } else {
-                longPress(code);
+                lockScreen();
             }
         }
         return true; // stop the button's normal action
     }
 
-    private void longPress(int code) {
-        if (isVolumeKey(code)) {
-            lockScreen();
-        } else {
+    private void extraButtonPressed() {
+        PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (!power.isInteractive()) {
+            wakeScreen(power); // only works if the phone delivers the press while dark
+        } else if (waitingForSecondPress) {
+            handler.removeCallbacks(singlePress);
+            waitingForSecondPress = false;
             showPowerMenu();
+        } else {
+            waitingForSecondPress = true;
+            handler.postDelayed(singlePress, DOUBLE_PRESS_MS);
         }
     }
 
@@ -98,15 +123,13 @@ public class KeyService extends AccessibilityService {
         PowerManager power = (PowerManager) getSystemService(Context.POWER_SERVICE);
         if (!power.isInteractive()) {
             wakeScreen(power);
-        } else if (isVolumeKey(code)) {
+        } else {
             // A volume button keeps its normal job on a short press.
             AudioManager audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
             int direction = code == KeyEvent.KEYCODE_VOLUME_UP
                     ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
             audio.adjustSuggestedStreamVolume(direction,
                     AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI);
-        } else {
-            lockScreen();
         }
     }
 
